@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>World Clock</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=Playfair+Display:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0e0e0e;
+    --card: #161616;
+    --border: #2a2a2a;
+    --accent: #e8d5a3;
+    --text-primary: #f0ece4;
+    --text-muted: #666;
+    --text-dim: #444;
+    --red: #c0392b;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text-primary);
+    font-family: 'DM Mono', monospace;
+    min-height: 100vh;
+    padding: 48px 32px;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 56px;
+  }
+
+  header h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: 2.8rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+  }
+
+  header h1 span {
+    color: var(--accent);
+  }
+
+  header p {
+    margin-top: 8px;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .controls {
+    display: flex;
+    justify-content: center;
+    gap: 8px;
+    margin-top: 24px;
+  }
+
+  .controls button {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-family: 'DM Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    padding: 6px 16px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .controls button:hover,
+  .controls button.active {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 2px;
+    max-width: 1000px;
+    margin: 0 auto;
+    border: 1px solid var(--border);
+  }
+
+  @media (max-width: 700px) {
+    .grid { grid-template-columns: 1fr 1fr; }
+  }
+
+  .card {
+    background: var(--card);
+    padding: 28px 24px;
+    border-right: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+    transition: background 0.2s;
+  }
+
+  .card:hover { background: #1c1c1c; }
+
+  .card-tag {
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+
+  .card-city {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.15rem;
+    color: var(--text-primary);
+    font-weight: 400;
+    margin-bottom: 4px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .card-date {
+    font-size: 0.62rem;
+    color: var(--text-dim);
+    letter-spacing: 0.05em;
+    margin-bottom: 20px;
+  }
+
+  /* --- ANALOG CLOCK --- */
+  .clock-wrap {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .clock-analog {
+    flex-shrink: 0;
+  }
+
+  svg.clock-face {
+    display: block;
+  }
+
+  /* --- DIGITAL TIME --- */
+  .clock-digital {
+    flex: 1;
+  }
+
+  .time-display {
+    font-size: 1.9rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+    color: var(--text-primary);
+    line-height: 1;
+  }
+
+  .time-display .colon {
+    color: var(--text-dim);
+    animation: blink 1s step-start infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.2; }
+  }
+
+  .tz-offset {
+    margin-top: 6px;
+    font-size: 0.6rem;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+  }
+
+  /* MODE HIDDEN */
+  body.mode-analog .clock-digital { display: none; }
+  body.mode-digital .clock-analog { display: none; }
+  body.mode-analog .clock-wrap { justify-content: center; }
+</style>
+</head>
+<body class="mode-both">
+
+<header>
+  <h1>World <span>Clock</span></h1>
+  <p>Asia / Pacific Region</p>
+  <div class="controls">
+    <button onclick="setMode('analog')" id="btn-analog">Analog</button>
+    <button onclick="setMode('both')" id="btn-both" class="active">Both</button>
+    <button onclick="setMode('digital')" id="btn-digital">Digital</button>
+  </div>
+</header>
+
+<div class="grid" id="grid"></div>
+
+<script>
+const zones = [
+  { city: "Hanoi", country: "Vietnam",       code: "VN", tz: "Asia/Ho_Chi_Minh" },
+  { city: "Yangon", country: "Myanmar",      code: "MM", tz: "Asia/Yangon" },
+  { city: "Seoul", country: "Korea",         code: "KR", tz: "Asia/Seoul" },
+  { city: "Tokyo", country: "Japan",         code: "JP", tz: "Asia/Tokyo" },
+  { city: "Singapore", country: "Singapore", code: "SG", tz: "Asia/Singapore" },
+  { city: "Kuala Lumpur", country: "Malaysia", code: "MY", tz: "Asia/Kuala_Lumpur" },
+];
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function buildCard(z, idx) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.id = `card-${idx}`;
+  card.innerHTML = `
+    <div class="card-tag">${z.code} &mdash; ${z.country}</div>
+    <div class="card-city">${z.city}</div>
+    <div class="card-date" id="date-${idx}"></div>
+    <div class="clock-wrap">
+      <div class="clock-analog">
+        <svg class="clock-face" width="80" height="80" viewBox="0 0 80 80" id="svg-${idx}">
+          <!-- Face -->
+          <circle cx="40" cy="40" r="38" fill="#111" stroke="#2a2a2a" stroke-width="1.5"/>
+          <!-- Tick marks -->
+          ${Array.from({length: 60}, (_, i) => {
+            const angle = (i * 6 - 90) * Math.PI / 180;
+            const isHour = i % 5 === 0;
+            const r1 = isHour ? 30 : 33;
+            const r2 = 37;
+            const x1 = 40 + r1 * Math.cos(angle);
+            const y1 = 40 + r1 * Math.sin(angle);
+            const x2 = 40 + r2 * Math.cos(angle);
+            const y2 = 40 + r2 * Math.sin(angle);
+            return `<line x1="${x1.toFixed(2)}" y1="${y1.toFixed(2)}" x2="${x2.toFixed(2)}" y2="${y2.toFixed(2)}" 
+              stroke="${isHour ? '#555' : '#2d2d2d'}" stroke-width="${isHour ? 1.5 : 0.8}"/>`;
+          }).join('')}
+          <!-- Hour hand -->
+          <line id="h-${idx}" x1="40" y1="40" x2="40" y2="20" stroke="#e8d5a3" stroke-width="2.5" stroke-linecap="round"/>
+          <!-- Minute hand -->
+          <line id="m-${idx}" x1="40" y1="40" x2="40" y2="16" stroke="#f0ece4" stroke-width="1.5" stroke-linecap="round"/>
+          <!-- Second hand -->
+          <line id="s-${idx}" x1="40" y1="44" x2="40" y2="13" stroke="#c0392b" stroke-width="1" stroke-linecap="round"/>
+          <!-- Center dot -->
+          <circle cx="40" cy="40" r="2.5" fill="#e8d5a3"/>
+        </svg>
+      </div>
+      <div class="clock-digital">
+        <div class="time-display" id="time-${idx}">
+          <span id="hh-${idx}">00</span><span class="colon">:</span><span id="mm-${idx}">00</span><span class="colon">:</span><span id="ss-${idx}">00</span>
+        </div>
+        <div class="tz-offset" id="tz-${idx}"></div>
+      </div>
+    </div>
+  `;
+  return card;
+}
+
+const grid = document.getElementById('grid');
+zones.forEach((z, i) => grid.appendChild(buildCard(z, i)));
+
+function updateClocks() {
+  const now = new Date();
+  zones.forEach((z, i) => {
+    const local = new Date(now.toLocaleString('en-US', { timeZone: z.tz }));
+    const h = local.getHours(), m = local.getMinutes(), s = local.getSeconds();
+
+    // Date
+    const dateStr = local.toLocaleDateString('en-US', { weekday:'long', year:'numeric', month:'long', day:'numeric', timeZone: z.tz });
+    document.getElementById(`date-${i}`).textContent = dateStr;
+
+    // Digital
+    document.getElementById(`hh-${i}`).textContent = pad(h);
+    document.getElementById(`mm-${i}`).textContent = pad(m);
+    document.getElementById(`ss-${i}`).textContent = pad(s);
+
+    // TZ offset
+    const offset = local - new Date(now.toLocaleString('en-US', { timeZone: 'UTC' }));
+    const offH = Math.floor(Math.abs(offset) / 3600000);
+    const offM = Math.floor((Math.abs(offset) % 3600000) / 60000);
+    document.getElementById(`tz-${i}`).textContent = `UTC ${offset >= 0 ? '+' : '-'}${pad(offH)}:${pad(offM)}`;
+
+    // Analog
+    const hAngle = ((h % 12) + m / 60 + s / 3600) * 30 - 90;
+    const mAngle = (m + s / 60) * 6 - 90;
+    const sAngle = s * 6 - 90;
+
+    function arm(id, angle, len) {
+      const el = document.getElementById(id);
+      const rad = angle * Math.PI / 180;
+      el.setAttribute('x2', (40 + len * Math.cos(rad)).toFixed(2));
+      el.setAttribute('y2', (40 + len * Math.sin(rad)).toFixed(2));
+    }
+
+    arm(`h-${i}`, hAngle, 20);
+    arm(`m-${i}`, mAngle, 24);
+    // second hand tail (x1,y1 = opposite direction)
+    const sEl = document.getElementById(`s-${i}`);
+    const sRad = sAngle * Math.PI / 180;
+    sEl.setAttribute('x1', (40 - 4 * Math.cos(sRad)).toFixed(2));
+    sEl.setAttribute('y1', (40 - 4 * Math.sin(sRad)).toFixed(2));
+    sEl.setAttribute('x2', (40 + 27 * Math.cos(sRad)).toFixed(2));
+    sEl.setAttribute('y2', (40 + 27 * Math.sin(sRad)).toFixed(2));
+  });
+}
+
+function setMode(mode) {
+  document.body.className = `mode-${mode}`;
+  ['analog','both','digital'].forEach(m => {
+    document.getElementById(`btn-${m}`).classList.toggle('active', m === mode);
+  });
+}
+
+updateClocks();
+setInterval(updateClocks, 1000);
+</script>
+</body>
+</html>
